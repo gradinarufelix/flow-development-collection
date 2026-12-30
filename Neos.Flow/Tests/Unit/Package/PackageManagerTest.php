@@ -139,6 +139,7 @@ final class PackageManagerTest extends UnitTestCase
             'Neos.YetAnotherTestPackage' . md5(uniqid((string)mt_rand(), true)),
             'RobertLemke.Flow.NothingElse' . md5(uniqid((string)mt_rand(), true))
         ];
+        sort($expectedPackageKeys);
 
         foreach ($expectedPackageKeys as $packageKey) {
             $packagePath = 'vfs://Test/Packages/Application/' . $packageKey . '/';
@@ -168,8 +169,8 @@ final class PackageManagerTest extends UnitTestCase
     public function scanAvailablePackagesTraversesThePackagesDirectoryAndRespectsPackageCollectionsAndRegistersPackagesItFinds()
     {
         $expectedPackageKeys = [
-            'neos/flow-test',
             'neos/flow',
+            'neos/flow-test',
             'neos/yetanothertestpackage'
         ];
 
@@ -209,6 +210,33 @@ final class PackageManagerTest extends UnitTestCase
         $actualPackageKeys = array_keys($packageStates['packages']);
 
         self::assertSame($expectedPackageKeys, $actualPackageKeys);
+    }
+
+    public static function directoryOrders(): \Iterator
+    {
+        yield 'ascending' => [['Acme.First', 'Acme.Second']];
+        yield 'descending' => [['Acme.Second', 'Acme.First']];
+    }
+
+    #[DataProvider('directoryOrders')]
+    #[Test]
+    public function rescanPackagesReturnsTheSamePackageOrderForEveryDirectoryOrder(array $directoryNames)
+    {
+        $directories = [];
+        foreach ($directoryNames as $directoryName) {
+            $composerName = strtolower(str_replace('.', '/', $directoryName));
+            $directories[$directoryName] = ['composer.json' => '{"name": "' . $composerName . '", "type": "neos-package"}'];
+        }
+        vfsStream::setup('Test', 0770, ['Configuration' => [], 'Packages' => ['Application' => $directories]]);
+
+        $packageManager = $this->getMockBuilder(PackageManager::class)
+            ->onlyMethods(['emitPackageStatesUpdated'])
+            ->setConstructorArgs(['vfs://Test/Configuration/PackageStates.php', 'vfs://Test/Packages/'])
+            ->getMock();
+
+        $packageStates = $packageManager->rescanPackages();
+
+        self::assertSame(['acme/first', 'acme/second'], array_keys($packageStates['packages']));
     }
 
     #[Test]

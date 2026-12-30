@@ -521,6 +521,9 @@ class PackageManager
             $newPackageStatesConfiguration['packages'][$composerManifest['name']] = $packageConfiguration;
         }
 
+        // The file system returns directories in arbitrary order, which must not influence the loading order
+        ksort($newPackageStatesConfiguration['packages']);
+
         return $newPackageStatesConfiguration;
     }
 
